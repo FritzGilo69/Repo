@@ -79,6 +79,14 @@ jobs:
           $pathsTest = $pathsTest.Replace("assert.equal(result.absolute, path.join(root, 'src', 'MyApp', 'components', 'App.tsx'));", "assert.equal(result.absolute, path.join(fs.realpathSync.native(root), 'src', 'MyApp', 'components', 'App.tsx'));")
           Set-Content "server/paths.test.ts" $pathsTest -NoNewline
 
+          $offlineE2e = Get-Content "scripts/offline-cache-e2e.test.mjs" -Raw
+          $offlineE2e = $offlineE2e.Replace("const child = spawn(command, args, options);", "const child = spawn(command, args, { ...options, shell: process.platform === 'win32' });")
+          Set-Content "scripts/offline-cache-e2e.test.mjs" $offlineE2e -NoNewline
+
+          $offlineVerifierTest = Get-Content "scripts/verify-offline-cache.test.mjs" -Raw
+          $offlineVerifierTest = $offlineVerifierTest.Replace("os: ['win32'], cpu: ['x64']", "os: [process.platform === 'win32' ? 'linux' : 'win32'], cpu: ['x64']")
+          Set-Content "scripts/verify-offline-cache.test.mjs" $offlineVerifierTest -NoNewline
+
           $test = Get-Content "server/release-metadata.test.ts" -Raw
           $test = $test.Replace("const lockFixture = { packages: {} };", "const lockFixture: { packages: Record<string, { dependencies?: Record<string, string> }> } = { packages: {} };")
           Set-Content "server/release-metadata.test.ts" $test -NoNewline
@@ -103,6 +111,8 @@ jobs:
           if (!(Select-String -Path "server/paths.ts" -SimpleMatch "lexicalInsideAllowedRoot" -Quiet)) { throw "Symlink guard alias comparison patch missing" }
           if (!(Select-String -Path "server/fsBrowser.test.ts" -Pattern "realpathSync.native" -Quiet)) { throw "Windows canonical path test patch missing" }
           if (!(Select-String -Path "server/paths.test.ts" -Pattern "realpathSync.native" -Quiet)) { throw "Windows canonical path tests patch missing" }
+          if (!(Select-String -Path "scripts/offline-cache-e2e.test.mjs" -SimpleMatch "shell: process.platform === 'win32'" -Quiet)) { throw "Windows npm command shell patch missing" }
+          if (!(Select-String -Path "scripts/verify-offline-cache.test.mjs" -SimpleMatch "process.platform === 'win32' ? 'linux' : 'win32'" -Quiet)) { throw "Platform-opposite optional package fixture patch missing" }
           if (!(Select-String -Path "server/fsBrowser.ts" -Pattern "eslint-disable-next-line no-control-regex" -Quiet)) { throw "Windows filename validation lint patch missing" }
           if (!(Select-String -Path "src/utils/workspace.ts" -Pattern "const fixedGapsCount = 0" -Quiet)) { throw "fixedGapsCount lint patch missing" }
 
