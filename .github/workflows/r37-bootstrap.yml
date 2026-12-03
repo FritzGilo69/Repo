@@ -1,0 +1,71 @@
+name: Bootstrap r37 source and verify
+
+on:
+  push:
+    branches: [FritzGilo69-patch-1]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tagai-r37-bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Extract and verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out uploaded archive
+        uses: actions/checkout@v4
+        with:
+          ref: FritzGilo69-patch-1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract project archive
+        shell: pwsh
+        run: |
+          $archive = "TagAI_AppBuilder_v1.27.0_r37_remediation_bundle.zip"
+          if (!(Test-Path $archive)) { throw "Uploaded r37 archive not found: $archive" }
+          Expand-Archive -LiteralPath $archive -DestinationPath . -Force
+          if (!(Test-Path "package.json") -or !(Test-Path "package-lock.json")) {
+            throw "Archive extraction did not produce package.json and package-lock.json at repository root."
+          }
+
+      - name: Commit extracted source to branch (Ubuntu only)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- ':!TagAI_AppBuilder_v1.27.0_r37_remediation_bundle.zip'
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract TagAI AppBuilder v1.27.0 r37 source"
+            git push origin HEAD:FritzGilo69-patch-1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+
+      - name: Install exact lockfile dependencies with registry fallback
+        run: node scripts/ci-install-with-fallback.mjs
+
+      - name: Run dependency verification, semantic typecheck, lint, full tests and production build
+        run: npm run verify:full
+
+      - name: Upload dependency recovery log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tagai-r37-dependency-log-${{ matrix.os }}-${{ github.run_id }}
+          path: .tagai-ci-install.log
+          if-no-files-found: warn
+          retention-days: 14
