@@ -52,14 +52,7 @@ jobs:
 
           $paths = Get-Content "server/paths.ts" -Raw
           $paths = $paths.Replace("  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));", "  allowedWriteRoots.add(normalizeForCompare(path.resolve(input)));" + [Environment]::NewLine + "  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));")
-          $oldGuard = @(
-            '  for (const root of allowedWriteRoots) {',
-            '    if ((lexical === root || lexical.startsWith(`${root}\\`)) &&',
-            '        !(normalized === root || normalized.startsWith(`${root}\\`))) {',
-            "      return { ok: false, status: 403, error: 'Symlink traversal outside the opened project is not allowed.' };",
-            '    }',
-            '  }'
-          ) -join [Environment]::NewLine
+          $guardPattern = '(?s)  for \(const root of allowedWriteRoots\) \{\s+if \(\(lexical === root.*?Symlink traversal outside the opened project is not allowed\.' \};\s+\}'
           $guardReplacement = @(
             '  const lexicalInsideAllowedRoot = [...allowedWriteRoots].some(',
             '    (root) => lexical === root || lexical.startsWith(`${root}\\`),',
@@ -71,8 +64,9 @@ jobs:
             "    return { ok: false, status: 403, error: 'Symlink traversal outside the opened project is not allowed.' };",
             '  }'
           ) -join [Environment]::NewLine
-          if (!$paths.Contains($oldGuard)) { throw "Original symlink guard block not found" }
-          $paths = $paths.Replace($oldGuard, $guardReplacement)
+          $guardRegex = [regex]::new($guardPattern, [System.Text.RegularExpressions.RegexOptions]::Singleline)
+          $paths = $guardRegex.Replace($paths, $guardReplacement, 1)
+          if ($paths.Contains("if ((lexical === root")) { throw "Original symlink guard was not replaced" }
           Set-Content "server/paths.ts" $paths -NoNewline
 
           $fsBrowserTest = Get-Content "server/fsBrowser.test.ts" -Raw
