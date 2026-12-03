@@ -51,7 +51,7 @@ jobs:
           Set-Content "server/preview-smoke.test.ts" $previewTest -NoNewline
 
           $paths = Get-Content "server/paths.ts" -Raw
-          $paths = $paths.Replace("  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));", "  allowedWriteRoots.add(normalizeForCompare(path.resolve(input));" + [Environment]::NewLine + "  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));")
+          $paths = $paths.Replace("  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));", "  allowedWriteRoots.add(normalizeForCompare(path.resolve(input)));" + [Environment]::NewLine + "  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));")
           Set-Content "server/paths.ts" $paths -NoNewline
 
           $fsBrowserTest = Get-Content "server/fsBrowser.test.ts" -Raw
