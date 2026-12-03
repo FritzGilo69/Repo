@@ -47,7 +47,7 @@ jobs:
           Set-Content "server.ts" $server -NoNewline
 
           $previewTest = Get-Content "server/preview-smoke.test.ts" -Raw
-          $previewTest = $previewTest.Replace("|| path.isAbsolute(id)", "|| /^[A-Za-z]:[\\/]/.test(id) || path.isAbsolute(id)")
+          $previewTest = $previewTest.Replace("|| path.isAbsolute(id)", "|| /^[A-Za-z]:[\\\\/]/.test(id) || path.isAbsolute(id)")
           Set-Content "server/preview-smoke.test.ts" $previewTest -NoNewline
 
           $test = Get-Content "server/release-metadata.test.ts" -Raw
