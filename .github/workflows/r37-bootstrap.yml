@@ -54,7 +54,7 @@ jobs:
           Set-Content "src/types/index.ts" $types -NoNewline
 
           $browser = Get-Content "server/fsBrowser.ts" -Raw
-          $browser = [regex]::Replace($browser, "(?m)^  if \(name === '\.'", "  // eslint-disable-next-line no-control-regex -- reject Windows-forbidden control characters.`n  if (name === '.')")
+          $browser = $browser.Replace("  if (name === '.'", "  // eslint-disable-next-line no-control-regex -- reject Windows-forbidden control characters.`n  if (name === '.'")
           Set-Content "server/fsBrowser.ts" $browser -NoNewline
 
           $workspace = Get-Content "src/utils/workspace.ts" -Raw
