@@ -1,0 +1,69 @@
+name: Restore TagAI r37 source tree
+
+on:
+  push:
+    branches:
+      - FritzGilo69-patch-1
+    paths:
+      - .github/workflows/restore-r37-source.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: restore-r37-source-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  restore-source:
+    if: ${{ !contains(github.event.head_commit.message, '[source-tree-restored]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: FritzGilo69-patch-1
+          fetch-depth: 0
+
+      - name: Expand the archived r37 source into the repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="TagAI_AppBuilder_v1.27.0_r37_remediation_bundle.zip"
+          test -f "$ARCHIVE"
+          mkdir -p /tmp/tagai-r37-unpack
+          python3 - <<'PY'
+          import zipfile
+          archive = "TagAI_AppBuilder_v1.27.0_r37_remediation_bundle.zip"
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              z.extractall("/tmp/tagai-r37-unpack")
+          PY
+          ROOT="/tmp/tagai-r37-unpack"
+          mapfile -t entries < <(find "$ROOT" -mindepth 1 -maxdepth 1 -printf '%f\n')
+          if [ "${#entries[@]}" -eq 1 ] && [ -d "$ROOT/${entries[0]}" ]; then
+            ROOT="$ROOT/${entries[0]}"
+          fi
+          # Copy project files into the branch root; preserve Git metadata.
+          rsync -a --exclude='.git' "$ROOT/" ./
+          test -f package.json
+          test -f src/App.tsx
+          test -f server.ts
+          echo "Restored source tree: $(find . -type f -not -path './.git/*' | wc -l) files"
+
+      - name: Commit restored source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "Restore complete TagAI AppBuilder r37 source tree [source-tree-restored]"
+          git push origin HEAD:FritzGilo69-patch-1
