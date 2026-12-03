@@ -52,7 +52,7 @@ jobs:
 
           $paths = Get-Content "server/paths.ts" -Raw
           $paths = $paths.Replace("  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));", "  allowedWriteRoots.add(normalizeForCompare(path.resolve(input)));" + [Environment]::NewLine + "  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));")
-          $guardPattern = '(?s)  for \(const root of allowedWriteRoots\) \{\s+if \(\(lexical === root.*?Symlink traversal outside the opened project is not allowed\.' \};\s+\}'
+          $guardPattern = '(?s)  for \(const root of allowedWriteRoots\) \{\s+if \(\(lexical === root.*?Symlink traversal outside the opened project is not allowed.*?\s+\}\s+\}'
           $guardReplacement = @(
             '  const lexicalInsideAllowedRoot = [...allowedWriteRoots].some(',
             '    (root) => lexical === root || lexical.startsWith(`${root}\\`),',
