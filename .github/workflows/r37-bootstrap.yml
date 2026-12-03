@@ -43,6 +43,7 @@ jobs:
           $server = Get-Content "server.ts" -Raw
           $server = $server.Replace("if (clientController.signal.aborted) return; /* fall back to the existing project inventory */ }", "if (clientController.signal.aborted) return []; /* fall back to the existing project inventory */ }")
           $server = $server.Replace("if (clientController.signal.aborted) return; return null; }", "return null; }")
+          $server = $server.Replace("|| path.isAbsolute(id)", "|| /^[A-Za-z]:[\\\\/]/.test(id) || path.isAbsolute(id)")
           Set-Content "server.ts" $server -NoNewline
 
           $test = Get-Content "server/release-metadata.test.ts" -Raw
@@ -63,6 +64,8 @@ jobs:
 
           if (!(Select-String -Path "server.ts" -Pattern "return \[\]; /\* fall back to the existing project inventory \*/" -Quiet)) { throw "server.ts patch missing" }
           if (!(Select-String -Path "src/types/index.ts" -Pattern "projectOrigin\?: 'generated' \| 'imported' \| 'fork'" -Quiet)) { throw "fork-origin type patch missing" }
+          if (!(Select-String -Path "server.ts" -Pattern "A-Za-z.*path.isAbsolute" -Quiet)) { throw "Windows drive absolute path guard missing from production preview resolver" }
+          if (!(Select-String -Path "server/preview-smoke.test.ts" -Pattern "A-Za-z.*path.isAbsolute" -Quiet)) { throw "Windows drive absolute path guard missing from preview regression test" }
           if (!(Select-String -Path "server/fsBrowser.ts" -Pattern "eslint-disable-next-line no-control-regex" -Quiet)) { throw "Windows filename validation lint patch missing" }
           if (!(Select-String -Path "src/utils/workspace.ts" -Pattern "const fixedGapsCount = 0" -Quiet)) { throw "fixedGapsCount lint patch missing" }
 
