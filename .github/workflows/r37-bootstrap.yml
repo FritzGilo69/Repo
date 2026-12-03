@@ -50,6 +50,20 @@ jobs:
           $previewTest = $previewTest.Replace("|| path.isAbsolute(id)", "|| /^[A-Za-z]:[\\\\/]/.test(id) || path.isAbsolute(id)")
           Set-Content "server/preview-smoke.test.ts" $previewTest -NoNewline
 
+          $paths = Get-Content "server/paths.ts" -Raw
+          $paths = $paths.Replace("  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));", "  allowedWriteRoots.add(normalizeForCompare(path.resolve(input));" + [Environment]::NewLine + "  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));")
+          Set-Content "server/paths.ts" $paths -NoNewline
+
+          $fsBrowserTest = Get-Content "server/fsBrowser.test.ts" -Raw
+          $fsBrowserTest = $fsBrowserTest.Replace("assert.equal(created.path, path.join(root, 'New Project'));", "assert.equal(created.path, fs.realpathSync.native(path.join(root, 'New Project')));")
+          Set-Content "server/fsBrowser.test.ts" $fsBrowserTest -NoNewline
+
+          $pathsTest = Get-Content "server/paths.test.ts" -Raw
+          $pathsTest = $pathsTest.Replace("assert.equal(result.absolute, target);", "assert.equal(result.absolute, path.join(fs.realpathSync.native(parent), 'Brand New App'));")
+          $pathsTest = $pathsTest.Replace("assert.equal(nested.absolute, path.join(root, 'src', 'components', 'App.tsx'));", "assert.equal(nested.absolute, path.join(fs.realpathSync.native(root), 'src', 'components', 'App.tsx'));")
+          $pathsTest = $pathsTest.Replace("assert.equal(result.absolute, path.join(root, 'src', 'MyApp', 'components', 'App.tsx'));", "assert.equal(result.absolute, path.join(fs.realpathSync.native(root), 'src', 'MyApp', 'components', 'App.tsx'));")
+          Set-Content "server/paths.test.ts" $pathsTest -NoNewline
+
           $test = Get-Content "server/release-metadata.test.ts" -Raw
           $test = $test.Replace("const lockFixture = { packages: {} };", "const lockFixture: { packages: Record<string, { dependencies?: Record<string, string> }> } = { packages: {} };")
           Set-Content "server/release-metadata.test.ts" $test -NoNewline
@@ -70,6 +84,9 @@ jobs:
           if (!(Select-String -Path "src/types/index.ts" -Pattern "projectOrigin\?: 'generated' \| 'imported' \| 'fork'" -Quiet)) { throw "fork-origin type patch missing" }
           if (!(Select-String -Path "server.ts" -Pattern "A-Za-z.*path.isAbsolute" -Quiet)) { throw "Windows drive absolute path guard missing from production preview resolver" }
           if (!(Select-String -Path "server/preview-smoke.test.ts" -Pattern "A-Za-z.*path.isAbsolute" -Quiet)) { throw "Windows drive absolute path guard missing from preview regression test" }
+          if (!(Select-String -Path "server/paths.ts" -Pattern "path.resolve\\(input\\)" -Quiet)) { throw "Lexical write-root registration patch missing" }
+          if (!(Select-String -Path "server/fsBrowser.test.ts" -Pattern "realpathSync.native" -Quiet)) { throw "Windows canonical path test patch missing" }
+          if (!(Select-String -Path "server/paths.test.ts" -Pattern "realpathSync.native" -Quiet)) { throw "Windows canonical path tests patch missing" }
           if (!(Select-String -Path "server/fsBrowser.ts" -Pattern "eslint-disable-next-line no-control-regex" -Quiet)) { throw "Windows filename validation lint patch missing" }
           if (!(Select-String -Path "src/utils/workspace.ts" -Pattern "const fixedGapsCount = 0" -Quiet)) { throw "fixedGapsCount lint patch missing" }
 
