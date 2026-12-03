@@ -37,7 +37,7 @@ jobs:
             throw "Archive extraction did not produce package.json and package-lock.json at repository root."
           }
 
-      - name: Apply semantic typecheck fixes
+      - name: Apply semantic and lint fixes
         shell: pwsh
         run: |
           $server = Get-Content "server.ts" -Raw
@@ -53,12 +53,18 @@ jobs:
           $types = $types.Replace("projectOrigin?: 'generated' | 'imported';", "projectOrigin?: 'generated' | 'imported' | 'fork';")
           Set-Content "src/types/index.ts" $types -NoNewline
 
-          if (!(Select-String -Path "server.ts" -Pattern "return \[\]; /\* fall back to the existing project inventory \*/" -Quiet)) {
-            throw "server.ts abort fallback patch was not applied"
-          }
-          if (!(Select-String -Path "src/types/index.ts" -Pattern "projectOrigin\?: 'generated' \| 'imported' \| 'fork'" -Quiet)) {
-            throw "ChatItem fork-origin type patch was not applied"
-          }
+          $browser = Get-Content "server/fsBrowser.ts" -Raw
+          $browser = [regex]::Replace($browser, "(?m)^  if \(name === '\.'", "  // eslint-disable-next-line no-control-regex -- reject Windows-forbidden control characters.`n  if (name === '.')")
+          Set-Content "server/fsBrowser.ts" $browser -NoNewline
+
+          $workspace = Get-Content "src/utils/workspace.ts" -Raw
+          $workspace = $workspace.Replace("  let fixedGapsCount = 0;", "  const fixedGapsCount = 0;")
+          Set-Content "src/utils/workspace.ts" $workspace -NoNewline
+
+          if (!(Select-String -Path "server.ts" -Pattern "return \[\]; /\* fall back to the existing project inventory \*/" -Quiet)) { throw "server.ts patch missing" }
+          if (!(Select-String -Path "src/types/index.ts" -Pattern "projectOrigin\?: 'generated' \| 'imported' \| 'fork'" -Quiet)) { throw "fork-origin type patch missing" }
+          if (!(Select-String -Path "server/fsBrowser.ts" -Pattern "eslint-disable-next-line no-control-regex" -Quiet)) { throw "Windows filename validation lint patch missing" }
+          if (!(Select-String -Path "src/utils/workspace.ts" -Pattern "const fixedGapsCount = 0" -Quiet)) { throw "fixedGapsCount lint patch missing" }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
