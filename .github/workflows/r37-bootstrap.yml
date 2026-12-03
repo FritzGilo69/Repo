@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: tagai-r37-bootstrap-${{ github.ref }}
@@ -136,3 +136,19 @@ jobs:
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 14
+
+
+      - name: Commit restored r37 source tree to branch
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Source tree already matches the archive."
+            exit 0
+          fi
+          git commit -m "Restore complete TagAI AppBuilder r37 source tree [source-tree-restored]"
+          git push origin HEAD:FritzGilo69-patch-1
