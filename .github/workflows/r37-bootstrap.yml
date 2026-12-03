@@ -52,18 +52,18 @@ jobs:
 
           $paths = Get-Content "server/paths.ts" -Raw
           $paths = $paths.Replace("  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));", "  allowedWriteRoots.add(normalizeForCompare(path.resolve(input)));" + [Environment]::NewLine + "  allowedWriteRoots.add(normalizeForCompare(canonical.absolute));")
-          $guardPattern = '(?s)  for \(const root of allowedWriteRoots\) \{.*?^  \}'
-          $guardReplacement = @'
-          const lexicalInsideAllowedRoot = [...allowedWriteRoots].some(
-            (root) => lexical === root || lexical.startsWith(`${root}\\`),
-          );
-          const canonicalInsideAllowedRoot = [...allowedWriteRoots].some(
-            (root) => normalized === root || normalized.startsWith(`${root}\\`),
-          );
-          if (lexicalInsideAllowedRoot && !canonicalInsideAllowedRoot) {
-            return { ok: false, status: 403, error: 'Symlink traversal outside the opened project is not allowed.' };
-          }
-'@
+          $guardPattern = '(?ms)  for \(const root of allowedWriteRoots\) \{.*?^  \}'
+          $guardReplacement = @(
+            '  const lexicalInsideAllowedRoot = [...allowedWriteRoots].some(',
+            '    (root) => lexical === root || lexical.startsWith(`${root}\\`),',
+            '  );',
+            '  const canonicalInsideAllowedRoot = [...allowedWriteRoots].some(',
+            '    (root) => normalized === root || normalized.startsWith(`${root}\\`),',
+            '  );',
+            '  if (lexicalInsideAllowedRoot && !canonicalInsideAllowedRoot) {',
+            "    return { ok: false, status: 403, error: 'Symlink traversal outside the opened project is not allowed.' };",
+            '  }'
+          ) -join [Environment]::NewLine
           $paths = [regex]::Replace($paths, $guardPattern, $guardReplacement)
           Set-Content "server/paths.ts" $paths -NoNewline
 
